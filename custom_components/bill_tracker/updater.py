@@ -29,7 +29,7 @@ from .const import DOMAIN
 
 _LOGGER = logging.getLogger(__name__)
 
-_REPO = "robin994/billy"
+_REPO = "loregcl/billy"  # fork: the built-in updater must not reinstall upstream over it
 _BRANCH = "main"
 _RAW_BASE = f"https://raw.githubusercontent.com/{_REPO}/{_BRANCH}"
 REMOTE_MANIFEST_URL = f"{_RAW_BASE}/custom_components/bill_tracker/manifest.json"
