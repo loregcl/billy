@@ -39,7 +39,7 @@ async def async_setup_entry(
 
     @callback
     def refresh_liquidity(_event=None):
-        data = manager.liquidity_projection()
+        data = manager.liquidity_projection(breakdown=True)
         series = {None: data["total"], **{row["id"]: row for row in data["accounts"]}}
         new_entities = []
         for account_id, row in series.items():

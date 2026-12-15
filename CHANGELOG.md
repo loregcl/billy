@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- Liquidity sensors: every monthly projection point now includes a `breakdown`
+  of signed movements by source (`income:<category>`, `bill:<bill type>`,
+  `recurring:<kind>:<name>`, `transfer:<account>`), reconciled with the
+  monthly totals, so dashboards can show what drives each month's balance.
+  The breakdown is opt-in in `liquidity_projection()` and the panel payload is
+  unchanged.
+
 ## 0.22.0
 
 Released: 2026-12-04.

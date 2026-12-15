@@ -2659,11 +2659,17 @@ class BillTrackerManager(IncomeMixin, AccountMixin):
             )
         return rows
 
-    def liquidity_projection(self, months: int = 12) -> dict[str, Any]:
+    def liquidity_projection(self, months: int = 12, *, breakdown: bool = False) -> dict[str, Any]:
         """Project month-end account balances, including the rest of this month.
 
         Only outstanding cash movements are added to the current ledger balance.
         Use cents throughout so the account and household totals reconcile.
+
+        With ``breakdown`` every monthly point also carries a ``breakdown`` map
+        of signed movements by source: ``income:<income category>``,
+        ``bill:<bill type>``, ``recurring:<kind>:<name>`` (recurring expenses
+        without a bill type) and ``transfer:<other account>``. The values of a
+        point sum to ``income - expenses + transfers_net``.
         """
         months = max(1, min(int(months), 24))
         today = self._transfer_today()
@@ -2678,11 +2684,29 @@ class BillTrackerManager(IncomeMixin, AccountMixin):
             return result
 
         flows = defaultdict(lambda: {"income": 0, "expenses": 0, "transfers_net": 0})
+        details = defaultdict(lambda: defaultdict(int))
+        signs = {"income": 1, "expenses": -1, "transfers_net": 1}
 
-        def add_flow(account_id, due, field, amount):
+        def add_flow(account_id, due, field, amount, source=None):
             account_id = account_id or self.default_account_id
             if account_id in accounts and first <= due < limit:
-                flows[(account_id, due.strftime("%Y-%m"))][field] += amount
+                key = (account_id, due.strftime("%Y-%m"))
+                flows[key][field] += amount
+                if breakdown:
+                    details[key][source or "other"] += signs[field] * amount
+
+        def bill_source(category_id):
+            category = self.category(str(category_id or ""))
+            return f"bill:{category['name']}" if category else "bill:other"
+
+        def income_source(category_id):
+            category = self._income_category(str(category_id or "")) if category_id else None
+            return f"income:{category['name']}" if category else "income:other"
+
+        def recurring_source(rule):
+            if rule.get("category_id") and self.category(str(rule["category_id"])):
+                return bill_source(rule["category_id"])
+            return f"recurring:{rule.get('kind') or 'recurring'}:{rule.get('name') or ''}"
 
         # Known invoices use their actual payment account/date; placeholders
         # are not cash commitments and cannot seed the estimated amounts.
@@ -2694,12 +2718,14 @@ class BillTrackerManager(IncomeMixin, AccountMixin):
                 # has not yet contributed to its balance.
                 paid_on = self._bill_cash_date(bill)
                 if paid_on and paid_on > today.isoformat():
-                    add_flow(bill.get("account_id"), date.fromisoformat(paid_on), "expenses", _cents(bill["amount"]))
+                    add_flow(bill.get("account_id"), date.fromisoformat(paid_on), "expenses",
+                             _cents(bill["amount"]), bill_source(bill.get("category_id")))
                 continue
             due_text = bill.get("scheduled_autopay_date") or bill.get("due_date")
             due = (date.fromisoformat(due_text) if due_text else
                    date(int(bill["paid_year"]), int(bill["paid_month"]), 1))
-            add_flow(bill.get("account_id"), max(first, due), "expenses", _cents(bill["amount"]))
+            add_flow(bill.get("account_id"), max(first, due), "expenses", _cents(bill["amount"]),
+                     bill_source(bill.get("category_id")))
 
         for category in self.categories:
             history, estimates = self._forecast_category_history(category)
@@ -2713,7 +2739,7 @@ class BillTrackerManager(IncomeMixin, AccountMixin):
             while due < first:
                 due = self._add_months_date(due, interval)
             while due < limit:
-                add_flow(None, due, "expenses", estimate)
+                add_flow(None, due, "expenses", estimate, bill_source(category["id"]))
                 due = self._add_months_date(due, interval)
 
         paid_occurrences = {(str(row["recurring_id"]), str(row["due_date"]))
@@ -2722,7 +2748,7 @@ class BillTrackerManager(IncomeMixin, AccountMixin):
             for due in self._recurring_occurrences_between(rule, first, limit - timedelta(days=1)):
                 if (str(rule["id"]), due.isoformat()) not in paid_occurrences:
                     add_flow(rule.get("account_id"), due, "expenses",
-                             _cents(self._recurring_due_amount(rule, due)))
+                             _cents(self._recurring_due_amount(rule, due)), recurring_source(rule))
 
         generated = {(row.get("rule_id"), row.get("expected_date")) for row in self.incomes}
         for row in self.incomes:
@@ -2732,10 +2758,11 @@ class BillTrackerManager(IncomeMixin, AccountMixin):
                 received_on = row.get("received_date")
                 if received_on and received_on > today.isoformat():
                     add_flow(row.get("account_id"), date.fromisoformat(received_on), "income",
-                             _cents(row.get("actual_amount") or 0))
+                             _cents(row.get("actual_amount") or 0), income_source(row.get("category_id")))
             elif row.get("expected_date"):
                 add_flow(row.get("account_id"), date.fromisoformat(row["expected_date"]),
-                         "income", _cents(row.get("estimated_amount") or 0))
+                         "income", _cents(row.get("estimated_amount") or 0),
+                         income_source(row.get("category_id")))
         for rule in self.income_rules:
             if not rule.get("active", True):
                 continue
@@ -2748,7 +2775,8 @@ class BillTrackerManager(IncomeMixin, AccountMixin):
                 if due >= limit or (rule.get("end_date") and due.isoformat() > rule["end_date"]):
                     break
                 if due >= first and (rule["id"], due.isoformat()) not in generated:
-                    add_flow(rule.get("account_id"), due, "income", _cents(self._income_estimate(rule, due)))
+                    add_flow(rule.get("account_id"), due, "income", _cents(self._income_estimate(rule, due)),
+                             income_source(rule.get("category_id")))
                 index += 1
 
         for rule in self.recurring_transfers:
@@ -2761,8 +2789,10 @@ class BillTrackerManager(IncomeMixin, AccountMixin):
                     break
                 # Unprocessed overdue transfers still move cash, this month.
                 amount = _cents(rule["amount"])
-                add_flow(rule["from_account"], max(first, due), "transfers_net", -amount)
-                add_flow(rule["to_account"], max(first, due), "transfers_net", amount)
+                add_flow(rule["from_account"], max(first, due), "transfers_net", -amount,
+                         f"transfer:{accounts[rule['to_account']]['name']}")
+                add_flow(rule["to_account"], max(first, due), "transfers_net", amount,
+                         f"transfer:{accounts[rule['from_account']]['name']}")
                 cursor["last_processed_date"] = due_text
 
         def summarize(balance, points):
@@ -2771,10 +2801,15 @@ class BillTrackerManager(IncomeMixin, AccountMixin):
                     "min_projected_balance": minimum["balance"] if minimum else None,
                     "min_projected_month": minimum["month"] if minimum else None}
 
+        def money_map(values):
+            return {source: _value(value) for source, value in sorted(values.items()) if value}
+
         totals = []
+        total_details = {}
         for month_index in range(months):
             key = self._add_months_date(first, month_index).strftime("%Y-%m")
             totals.append({"month": key, "balance": 0, "income": 0, "expenses": 0, "transfers_net": 0})
+            total_details[key] = defaultdict(int)
         for account_id, account in accounts.items():
             current = account["balance"]
             # A balance can exceed the limit of one individual transaction.
@@ -2786,14 +2821,25 @@ class BillTrackerManager(IncomeMixin, AccountMixin):
                 total["balance"] += balance
                 for field, value in movement.items():
                     total[field] += value
-                points.append({"month": total["month"], "balance": _value(balance),
-                               **{field: _value(value) for field, value in movement.items()}})
+                point = {"month": total["month"], "balance": _value(balance),
+                         **{field: _value(value) for field, value in movement.items()}}
+                if breakdown:
+                    sources = details[(account_id, total["month"])]
+                    for source, value in sources.items():
+                        # Every recurring transfer is between two of these accounts.
+                        if not source.startswith("transfer:"):
+                            total_details[total["month"]][source] += value
+                    point["breakdown"] = money_map(sources)
+                points.append(point)
             result["accounts"].append({"id": account_id, "name": account["name"],
                                        **summarize(current, points)})
-        result["total"] = summarize(ledger["total"], [
-            {field: value if field == "month" else _value(value) for field, value in row.items()}
-            for row in totals
-        ])
+        total_points = []
+        for row in totals:
+            point = {field: value if field == "month" else _value(value) for field, value in row.items()}
+            if breakdown:
+                point["breakdown"] = money_map(total_details[row["month"]])
+            total_points.append(point)
+        result["total"] = summarize(ledger["total"], total_points)
         return result
 
     def normalized_forecast(self, months_ahead: int = 12) -> list[dict[str, Any]]:

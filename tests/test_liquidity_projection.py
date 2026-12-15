@@ -169,6 +169,7 @@ def test_sensor_updates_existing_and_new_accounts_and_excludes_projection(manage
     assert total._attr_available
     assert len(total._attr_extra_state_attributes["projection"]) == 12
     assert total._unrecorded_attributes == frozenset({"projection"})
+    assert all("breakdown" in point for point in total._attr_extra_state_attributes["projection"])
     third = run(manager.async_add_account(name="Cash", account_type="cash", opening_balance=500,
                       opening_date="2026-01-01", payer_id="owner"))
     listeners["bill_tracker_updated"](None)
@@ -182,3 +183,38 @@ def test_sensor_updates_existing_and_new_accounts_and_excludes_projection(manage
     assert total._attr_native_value == 2000
     unloads[0]()
     assert not listeners
+
+
+def test_breakdown_by_source_reconciles_and_is_opt_in(manager, monkeypatch):
+    a, b = accounts(manager, monkeypatch)
+    energy = manager.category("electricity")
+    energy_key = f"bill:{energy['name']}"
+    salary = run(manager.async_add_income_category(name="Payroll"))
+    add(manager, amount=80, due_date="2026-10-20", account_id=a)
+    manager.incomes = [{"id": "pay", "received": False, "expected_date": "2026-10-27",
+                        "estimated_amount": 1500, "account_id": a, "category_id": salary["id"]}]
+    common = dict(interval_months=1, payer_id="owner")
+    run(manager.async_add_recurring(name="Streaming", kind="subscription", amount=15,
+                                    start_date="2026-10-15", account_id=b, **common))
+    run(manager.async_add_recurring(name="Phone", kind="recurring", amount=30,
+                                    start_date="2026-10-18", account_id=a,
+                                    category_id=energy["id"], **common))
+    run(manager.async_add_transfer_rule(from_account=a, to_account=b, amount=100,
+                                       start_date="2026-10-16", interval_months=1))
+    plain = manager.liquidity_projection(1)
+    assert "breakdown" not in plain["total"]["projection"][0]
+    result = manager.liquidity_projection(1, breakdown=True)
+    by_id = {row["id"]: row for row in result["accounts"]}
+    assert by_id[a]["projection"][0]["breakdown"] == {
+        energy_key: -110, "income:Payroll": 1500, "transfer:Savings": -100}
+    assert by_id[b]["projection"][0]["breakdown"] == {
+        "recurring:subscription:Streaming": -15, "transfer:Checking": 100}
+    total = result["total"]["projection"][0]
+    assert total["breakdown"] == {energy_key: -110, "income:Payroll": 1500,
+                                  "recurring:subscription:Streaming": -15}
+    for point in [total, *(row["projection"][0] for row in result["accounts"])]:
+        net = point["income"] - point["expenses"] + point["transfers_net"]
+        assert round(sum(point["breakdown"].values()), 2) == round(net, 2)
+    # The breakdown only adds keys: balances are identical with and without it.
+    strip = lambda data: [{k: v for k, v in p.items() if k != "breakdown"} for p in data["total"]["projection"]]
+    assert strip(result) == strip(plain)
