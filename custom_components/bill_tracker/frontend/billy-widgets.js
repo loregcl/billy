@@ -1,5 +1,5 @@
-import { BILLY_PLACEHOLDER_TEXT } from './billy-extra-i18n.js?v=0.22.0-r1'
-import { liquidityText, renderLiquidity } from './billy-cashflow.js?v=0.22.0-r1'
+import { BILLY_PLACEHOLDER_TEXT } from './billy-extra-i18n.js?v=0.22.0-r2'
+import { liquidityText, renderLiquidity } from './billy-cashflow.js?v=0.22.0-r2'
 
 const BILLY_WIDGETS_VERSION = '0.22.0'
 
