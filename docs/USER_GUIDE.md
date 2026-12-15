@@ -199,6 +199,16 @@ delete or reinterpret those earlier records automatically.
 
 For provider invoices that need a paid/unpaid monthly checklist, enable **Create an unpaid bill each period** in **Settings → Bill types**. See [Monthly bill checklist](docs/BILL_PLACEHOLDERS.md).
 
+## Seasonal estimates per bill type
+
+By default the future months of a bill type use one average of its recent bills. In the bill type settings, under **Seasonal estimates**:
+
+- **Expected amount by month** sets the estimate of a calendar month; it wins over history.
+- **Use the same month of the previous year** reuses the most recent bill of that calendar month. Months with neither a manual amount nor history fall back to the usual average.
+- **Price adjustment (%)** with **Adjustment from month** scales estimates from that month when their source is older, for example +14.29 when the energy price goes from 0.14 to 0.16 €/kWh. Without a month it always applies.
+
+Estimates feed the forecast, the liquidity projection and placeholders in "forecast" mode; real bills always replace them. Mark out-of-scale bills with **Exclude from estimates** so they are not used as a seasonal reference.
+
 ## Spending totals per bill type
 
 In **Bills**, the **Spending by bill type** report lets you select a bill
