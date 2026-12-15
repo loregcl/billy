@@ -467,6 +467,7 @@ class BillTrackerManager(IncomeMixin, AccountMixin):
         placeholder: dict[str, Any] | None = None,
         house_placeholders: dict[str, dict[str, Any]] | None = None,
         document_archive: dict[str, Any] | None = None,
+        estimate_profile: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         name = name.strip()
         self._validate_category(name, interval_months)
@@ -490,6 +491,9 @@ class BillTrackerManager(IncomeMixin, AccountMixin):
         item["placeholder"] = self._normalize_placeholder_config(item, placeholder)
         if house_placeholders is not None:
             item["house_placeholders"] = self._normalize_house_placeholders(item, house_placeholders)
+        profile = self._normalize_estimate_profile(estimate_profile)
+        if profile:
+            item["estimate_profile"] = profile
         self.categories.append(item)
         self._sync_bill_placeholders()
         await self._save_and_notify()
@@ -512,6 +516,7 @@ class BillTrackerManager(IncomeMixin, AccountMixin):
         placeholder: dict[str, Any] | None = None,
         house_placeholders: dict[str, dict[str, Any]] | None = None,
         document_archive: dict[str, Any] | None = None,
+        estimate_profile: dict[str, Any] | None = None,
     ) -> dict[str, Any] | None:
         name = name.strip()
         self._validate_category(name, interval_months)
@@ -557,6 +562,12 @@ class BillTrackerManager(IncomeMixin, AccountMixin):
                 ),
             }
         )
+        if estimate_profile is not None:
+            profile = self._normalize_estimate_profile(estimate_profile)
+            if profile:
+                item["estimate_profile"] = profile
+            else:
+                item.pop("estimate_profile", None)
         if per_house is not None:
             item["house_placeholders"] = per_house
         self._sync_bill_placeholders()
@@ -1066,8 +1077,9 @@ class BillTrackerManager(IncomeMixin, AccountMixin):
                 if config["amount_mode"] == "fixed":
                     amount = config["fixed_amount"]
                 elif config["amount_mode"] == "forecast":
-                    amount = self._estimate_category_amount(
-                        [x for x in history if not x.get("exclude_from_estimates", False)]
+                    usable = [x for x in history if not x.get("exclude_from_estimates", False)]
+                    amount = self._category_estimate_for(
+                        category, usable, self._estimate_category_amount(usable), today.year, today.month
                     )
                 else:
                     amount = history[-1]["amount"] if history else 0.0
@@ -2603,7 +2615,9 @@ class BillTrackerManager(IncomeMixin, AccountMixin):
                 due = self._add_months(due[0], due[1], interval)
             end = future_months[-1]
             while due <= end:
-                bill_buckets[due][cat_id] += estimate
+                bill_buckets[due][cat_id] += self._category_estimate_for(
+                    category, estimate_history, estimate, due[0], due[1]
+                )
                 due = self._add_months(due[0], due[1], interval)
 
         recurring_buckets: dict[tuple[int, int], dict[str, float]] = defaultdict(
@@ -2732,13 +2746,14 @@ class BillTrackerManager(IncomeMixin, AccountMixin):
             history = [row for row in history if not row.get("is_placeholder")]
             if not history or not estimates:
                 continue
-            estimate = _cents(self._estimate_category_amount(estimates))
+            base = self._estimate_category_amount(estimates)
             last = history[-1]
             interval = max(1, int(category["interval_months"]))
             due = self._add_months_date(date(int(last["paid_year"]), int(last["paid_month"]), 1), interval)
             while due < first:
                 due = self._add_months_date(due, interval)
             while due < limit:
+                estimate = _cents(self._category_estimate_for(category, estimates, base, due.year, due.month))
                 add_flow(None, due, "expenses", estimate, bill_source(category["id"]))
                 due = self._add_months_date(due, interval)
 
@@ -3881,6 +3896,95 @@ class BillTrackerManager(IncomeMixin, AccountMixin):
             base += correction
         return round(max(0.0, base), 2)
 
+    @staticmethod
+    def _normalize_estimate_profile(raw: dict[str, Any] | None) -> dict[str, Any] | None:
+        """Seasonal estimate settings of a bill type, or None when nothing is set.
+
+        ``monthly``: 12 expected amounts (January..December, None = not set);
+        ``seasonal_history``: use the same month of the previous year from history;
+        ``adjust_percent`` / ``adjust_from`` (YYYY-MM): price change applied to
+        estimates from that month when their source predates it.
+        """
+        if not raw:
+            return None
+        monthly_raw = list(raw.get("monthly") or [])[:12]
+        monthly: list[float | None] = []
+        for value in monthly_raw + [None] * (12 - len(monthly_raw)):
+            if value in (None, ""):
+                monthly.append(None)
+                continue
+            number = float(value)
+            if not isfinite(number) or number < 0:
+                raise ValueError("invalid seasonal amount")
+            monthly.append(round(number, 2))
+        percent = float(raw.get("adjust_percent") or 0)
+        if not isfinite(percent) or not -90 <= percent <= 500:
+            raise ValueError("invalid estimate adjustment")
+        adjust_from = str(raw.get("adjust_from") or "").strip()
+        if adjust_from:
+            try:
+                parsed = date.fromisoformat(f"{adjust_from[:7]}-01")
+            except ValueError as err:
+                raise ValueError("invalid estimate adjustment month") from err
+            adjust_from = parsed.strftime("%Y-%m")
+        profile = {
+            "seasonal_history": bool(raw.get("seasonal_history", False)),
+            "monthly": monthly,
+            "adjust_percent": round(percent, 2),
+            "adjust_from": adjust_from,
+        }
+        configured = (profile["seasonal_history"] or any(v is not None for v in monthly)
+                      or profile["adjust_percent"])
+        return profile if configured else None
+
+    def _normalized_bill_amount(self, item: dict[str, Any]) -> float | None:
+        """Bill amount scaled to the bill type's expected billing period."""
+        if not isfinite(float(item["amount"])):
+            return None
+        return self._estimate_category_amount([item]) if float(item["amount"]) >= 0 else float(item["amount"])
+
+    def _category_estimate_for(
+        self, category: dict[str, Any], history: list[dict[str, Any]], base: float,
+        year: int, month: int,
+    ) -> float:
+        """Estimate of a bill type for one month, applying its seasonal profile.
+
+        Priority: manual amount for that calendar month, then the same month of
+        the most recent previous year in history (when enabled), then ``base``.
+        The adjustment applies to target months from ``adjust_from`` when the
+        source of the amount is older than that month (the manual profile is
+        treated as pre-adjustment prices).
+        """
+        profile = category.get("estimate_profile") or {}
+        if not profile:
+            return base
+        source: tuple[int, int] | None = None
+        amount = base
+        manual = (profile.get("monthly") or [None] * 12)[month - 1]
+        if manual is not None:
+            amount, source = float(manual), (0, 0)
+        else:
+            same_month = None
+            if profile.get("seasonal_history"):
+                same_month = max(
+                    (x for x in history if int(x["paid_month"]) == month and int(x["paid_year"]) < year),
+                    key=lambda x: int(x["paid_year"]), default=None,
+                )
+            if same_month is not None and self._normalized_bill_amount(same_month) is not None:
+                amount = self._normalized_bill_amount(same_month)
+                source = (int(same_month["paid_year"]), month)
+            elif history:
+                source = max((int(x["paid_year"]), int(x["paid_month"])) for x in history)
+            else:
+                source = (0, 0)  # no history: treat the base as pre-adjustment prices
+        percent = float(profile.get("adjust_percent") or 0)
+        adjust_from = profile.get("adjust_from") or ""
+        if percent and source is not None:
+            start = (int(adjust_from[:4]), int(adjust_from[5:7])) if adjust_from else (0, 0)
+            if (year, month) >= start and source < start or not adjust_from:
+                amount *= 1 + percent / 100
+        return round(max(0.0, amount), 2)
+
     def _forecast_category_history(
         self, category: dict[str, Any]
     ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
@@ -4124,6 +4228,13 @@ class BillTrackerManager(IncomeMixin, AccountMixin):
                 item["house_placeholders"] = self._normalize_house_placeholders(
                     raw, raw["house_placeholders"], interval_months=interval
                 )
+            if raw.get("estimate_profile"):
+                try:
+                    profile = self._normalize_estimate_profile(raw["estimate_profile"])
+                except (ValueError, TypeError):
+                    profile = None
+                if profile:
+                    item["estimate_profile"] = profile
             if item != raw:
                 changed = True
             normalized.append(item)

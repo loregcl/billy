@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Bill types: optional seasonal estimates. A manual expected amount per
+  calendar month, or the same month of the previous year from history, plus a
+  price adjustment (%) from a given month. Used by the forecast, the liquidity
+  projection and placeholders in "forecast" mode; real bills always win.
+
 - Liquidity sensors: every monthly projection point now includes a `breakdown`
   of signed movements by source (`income:<category>`, `bill:<bill type>`,
   `recurring:<kind>:<name>`, `transfer:<account>`), reconciled with the

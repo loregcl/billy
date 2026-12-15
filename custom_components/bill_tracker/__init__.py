@@ -1289,6 +1289,14 @@ _CATEGORY_COMMON = {
         vol.Optional("subpath", default="billy/documents"): str,
         vol.Optional("source_host", default=""): str,
     },
+    vol.Optional("estimate_profile"): {
+        vol.Optional("seasonal_history", default=False): bool,
+        vol.Optional("monthly", default=list): vol.All(
+            [vol.Any(None, vol.All(vol.Coerce(float), vol.Range(min=0)))], vol.Length(max=12)
+        ),
+        vol.Optional("adjust_percent", default=0): vol.All(vol.Coerce(float), vol.Range(min=-90, max=500)),
+        vol.Optional("adjust_from", default=""): str,
+    },
     vol.Optional("placeholder"): {
         vol.Optional("enabled", default=False): bool,
         vol.Optional("day", default=1): vol.All(vol.Coerce(int), vol.Range(min=1, max=31)),
@@ -1337,6 +1345,7 @@ async def ws_category_add(hass, connection, msg):
             placeholder=msg.get("placeholder"),
             house_placeholders=msg.get("house_placeholders"),
             document_archive=msg.get("document_archive"),
+            estimate_profile=msg.get("estimate_profile"),
         )
     except (ValueError, RuntimeError) as err:
         _ws_error(connection, msg, err, "invalid_category")
@@ -1372,6 +1381,7 @@ async def ws_category_update(hass, connection, msg):
             placeholder=msg.get("placeholder"),
             house_placeholders=msg.get("house_placeholders"),
             document_archive=msg.get("document_archive"),
+            estimate_profile=msg.get("estimate_profile"),
         )
     except (ValueError, RuntimeError) as err:
         _ws_error(connection, msg, err, "invalid_category")
