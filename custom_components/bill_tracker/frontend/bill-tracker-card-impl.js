@@ -3,8 +3,8 @@ import {
   billyLanguage,
   billyLocale,
   billyT,
-} from './bill-tracker-i18n.js?v=0.22.0-r2'
-import { BILLY_ERROR_TEXT, BILLY_PLACEHOLDER_TEXT } from './billy-extra-i18n.js?v=0.22.0-r2'
+} from './bill-tracker-i18n.js?v=0.22.0-r3'
+import { BILLY_ERROR_TEXT, BILLY_PLACEHOLDER_TEXT } from './billy-extra-i18n.js?v=0.22.0-r3'
 
 // Resolve a websocket/runtime error to a message in the user's language via its
 // stable `code`, falling back to the English text the backend sends with it.

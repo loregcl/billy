@@ -106,3 +106,47 @@ def test_profile_survives_save_and_load(manager, monkeypatch):
     run(manager.async_load())
     assert manager.category("electricity")["estimate_profile"] == {
         "seasonal_history": True, "monthly": [None] * 12, "adjust_percent": 14.29, "adjust_from": "2027-01"}
+
+
+def test_manual_profile_without_history_projects_only_its_months(manager, monkeypatch):
+    accounts(manager, monkeypatch)
+    category = run(manager.async_add_category(name="TARI", interval_months=3))
+    monthly = [None] * 12
+    for month in (2, 5, 8, 11):  # quarterly instalments
+        monthly[month - 1] = 120
+    run(manager.async_update_category(category["id"], name="TARI", interval_months=3, enabled=True,
+                                      estimate_profile={"monthly": monthly, "adjust_percent": 5,
+                                                        "adjust_from": "2027-01"}))
+    key = "bill:TARI"
+    months = {p["month"]: -p["breakdown"].get(key, 0)
+              for p in manager.liquidity_projection(12, breakdown=True)["total"]["projection"]}
+    assert months["2026-11"] == 120                         # before the adjustment
+    assert months["2027-02"] == pytest.approx(126)          # +5% from January 2027
+    assert months["2027-05"] == pytest.approx(126)
+    assert months["2027-08"] == pytest.approx(126)
+    assert all(v == 0 for m, v in months.items() if m not in {"2026-11", "2027-02", "2027-05", "2027-08"})
+    forecast = {row["key"]: row["categories"].get("TARI", 0) for row in manager.forecast(12)}
+    assert forecast["2027-02"] == pytest.approx(126) and forecast["2027-01"] == 0
+
+
+def test_without_profile_and_history_nothing_is_projected(manager, monkeypatch):
+    accounts(manager, monkeypatch)
+    run(manager.async_add_category(name="Acqua test", interval_months=4))
+    months = manager.liquidity_projection(12, breakdown=True)["total"]["projection"]
+    assert all("bill:Acqua test" not in p["breakdown"] for p in months)
+
+
+def test_first_real_bill_switches_back_to_history(manager, monkeypatch):
+    checking, _ = accounts(manager, monkeypatch)
+    category = run(manager.async_add_category(name="Acqua test", interval_months=4))
+    monthly = [None] * 12
+    monthly[0] = monthly[4] = monthly[8] = 90
+    run(manager.async_update_category(category["id"], name="Acqua test", interval_months=4, enabled=True,
+                                      estimate_profile={"monthly": monthly}))
+    run(manager.async_add(year=2026, month=9, category_id=category["id"], category_name=None, amount=80,
+                          paid=True, payment_date="2026-09-20", account_id=checking))
+    months = {p["month"]: -p["breakdown"].get("bill:Acqua test", 0)
+              for p in manager.liquidity_projection(12, breakdown=True)["total"]["projection"]}
+    # cadence from the September bill: January and May; January has a manual amount
+    assert months["2027-01"] == 90 and months["2027-05"] == 90
+    assert months["2026-10"] == 0 and months["2026-11"] == 0

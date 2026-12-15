@@ -1,12 +1,12 @@
-import './billy-parser-manager.js?v=0.22.0-r2'
-import './billy-accounts.js?v=0.22.0-r2'
-import { liquidityText, renderLiquidity } from './billy-cashflow.js?v=0.22.0-r2'
-import { billyCategoryLabel } from './bill-tracker-i18n.js?v=0.22.0-r2'
+import './billy-parser-manager.js?v=0.22.0-r3'
+import './billy-accounts.js?v=0.22.0-r3'
+import { liquidityText, renderLiquidity } from './billy-cashflow.js?v=0.22.0-r3'
+import { billyCategoryLabel } from './bill-tracker-i18n.js?v=0.22.0-r3'
 import {
   BILLY_ERROR_TEXT,
   BILLY_PANEL_EXTRA_TEXT,
   BILLY_PLACEHOLDER_TEXT,
-} from './billy-extra-i18n.js?v=0.22.0-r2'
+} from './billy-extra-i18n.js?v=0.22.0-r3'
 
 const BILLY_PANEL_VERSION = '0.22.0'
 
@@ -904,12 +904,12 @@ for (const [language, labels] of Object.entries(BILLY_PLACEHOLDER_TEXT)) {
 }
 // Seasonal estimates of a bill type.
 for (const [language, labels] of Object.entries({
-  en: { seasonalTitle: 'Seasonal estimates', seasonalHelp: 'Optional. Applied to future months in the forecast and the liquidity projection; real bills always replace estimates.', seasonalHistory: 'Use the same month of the previous year', seasonalHistoryHelp: 'Takes the most recent bill of that calendar month. Months without history use the usual average.', seasonalMonthly: 'Expected amount by month (optional, wins over history)', seasonalAdjust: 'Price adjustment (%)', seasonalAdjustFrom: 'Adjustment from month', seasonalAdjustHelp: 'Applied to estimates from that month when their source is older (e.g. +14.29 for 0.14 → 0.16 €/kWh). Without a month it always applies.' },
-  it: { seasonalTitle: 'Stagionalità delle stime', seasonalHelp: 'Facoltativa. Vale per i mesi futuri nelle previsioni e nella proiezione della liquidità; le bollette reali sostituiscono sempre le stime.', seasonalHistory: 'Usa lo stesso mese dell\'anno precedente', seasonalHistoryHelp: 'Prende la bolletta più recente di quel mese dell\'anno. I mesi senza storico usano la media consueta.', seasonalMonthly: 'Importo atteso per mese (facoltativo, prevale sullo storico)', seasonalAdjust: 'Adeguamento prezzo (%)', seasonalAdjustFrom: 'Adeguamento dal mese', seasonalAdjustHelp: 'Si applica alle stime da quel mese quando la loro fonte è precedente (es. +14,29 per 0,14 → 0,16 €/kWh). Senza mese si applica sempre.' },
-  es: { seasonalTitle: 'Estacionalidad de las estimaciones', seasonalHelp: 'Opcional. Se aplica a los meses futuros en la previsión y en la proyección de liquidez; las facturas reales siempre sustituyen las estimaciones.', seasonalHistory: 'Usar el mismo mes del año anterior', seasonalHistoryHelp: 'Toma la factura más reciente de ese mes del año. Los meses sin historial usan la media habitual.', seasonalMonthly: 'Importe previsto por mes (opcional, prevalece sobre el historial)', seasonalAdjust: 'Ajuste de precio (%)', seasonalAdjustFrom: 'Ajuste desde el mes', seasonalAdjustHelp: 'Se aplica a las estimaciones desde ese mes cuando su origen es anterior. Sin mes se aplica siempre.' },
-  fr: { seasonalTitle: 'Saisonnalité des estimations', seasonalHelp: 'Facultatif. S\'applique aux mois futurs dans la prévision et la projection de trésorerie ; les factures réelles remplacent toujours les estimations.', seasonalHistory: 'Utiliser le même mois de l\'année précédente', seasonalHistoryHelp: 'Prend la facture la plus récente de ce mois de l\'année. Les mois sans historique utilisent la moyenne habituelle.', seasonalMonthly: 'Montant attendu par mois (facultatif, prioritaire sur l\'historique)', seasonalAdjust: 'Ajustement du prix (%)', seasonalAdjustFrom: 'Ajustement à partir du mois', seasonalAdjustHelp: 'S\'applique aux estimations à partir de ce mois lorsque leur source est antérieure. Sans mois, il s\'applique toujours.' },
-  de: { seasonalTitle: 'Saisonale Schätzungen', seasonalHelp: 'Optional. Gilt für zukünftige Monate in Prognose und Liquiditätsvorschau; echte Rechnungen ersetzen Schätzungen immer.', seasonalHistory: 'Gleichen Monat des Vorjahres verwenden', seasonalHistoryHelp: 'Nimmt die neueste Rechnung dieses Kalendermonats. Monate ohne Verlauf nutzen den üblichen Durchschnitt.', seasonalMonthly: 'Erwarteter Betrag pro Monat (optional, hat Vorrang vor dem Verlauf)', seasonalAdjust: 'Preisanpassung (%)', seasonalAdjustFrom: 'Anpassung ab Monat', seasonalAdjustHelp: 'Gilt für Schätzungen ab diesem Monat, wenn ihre Quelle älter ist. Ohne Monat gilt sie immer.' },
-  pt: { seasonalTitle: 'Sazonalidade das estimativas', seasonalHelp: 'Opcional. Aplica-se aos meses futuros na previsão e na projeção de liquidez; as contas reais substituem sempre as estimativas.', seasonalHistory: 'Usar o mesmo mês do ano anterior', seasonalHistoryHelp: 'Usa a conta mais recente desse mês do ano. Os meses sem histórico usam a média habitual.', seasonalMonthly: 'Valor previsto por mês (opcional, prevalece sobre o histórico)', seasonalAdjust: 'Ajuste de preço (%)', seasonalAdjustFrom: 'Ajuste a partir do mês', seasonalAdjustHelp: 'Aplica-se às estimativas a partir desse mês quando a sua origem é anterior. Sem mês aplica-se sempre.' },
+  en: { seasonalTitle: 'Seasonal estimates', seasonalHelp: 'Optional. Applied to future months in the forecast and the liquidity projection; real bills always replace estimates. Without any bill yet, only the months with an expected amount are forecast.', seasonalHistory: 'Use the same month of the previous year', seasonalHistoryHelp: 'Takes the most recent bill of that calendar month. Months without history use the usual average.', seasonalMonthly: 'Expected amount by month (optional, wins over history)', seasonalAdjust: 'Price adjustment (%)', seasonalAdjustFrom: 'Adjustment from month', seasonalAdjustHelp: 'Applied to estimates from that month when their source is older (e.g. +14.29 for 0.14 → 0.16 €/kWh). Without a month it always applies.' },
+  it: { seasonalTitle: 'Stagionalità delle stime', seasonalHelp: 'Facoltativa. Vale per i mesi futuri nelle previsioni e nella proiezione della liquidità; le bollette reali sostituiscono sempre le stime. Senza bollette registrate vengono previsti solo i mesi con un importo atteso.', seasonalHistory: 'Usa lo stesso mese dell\'anno precedente', seasonalHistoryHelp: 'Prende la bolletta più recente di quel mese dell\'anno. I mesi senza storico usano la media consueta.', seasonalMonthly: 'Importo atteso per mese (facoltativo, prevale sullo storico)', seasonalAdjust: 'Adeguamento prezzo (%)', seasonalAdjustFrom: 'Adeguamento dal mese', seasonalAdjustHelp: 'Si applica alle stime da quel mese quando la loro fonte è precedente (es. +14,29 per 0,14 → 0,16 €/kWh). Senza mese si applica sempre.' },
+  es: { seasonalTitle: 'Estacionalidad de las estimaciones', seasonalHelp: 'Opcional. Se aplica a los meses futuros en la previsión y en la proyección de liquidez; las facturas reales siempre sustituyen las estimaciones. Sin facturas registradas solo se prevén los meses con un importe previsto.', seasonalHistory: 'Usar el mismo mes del año anterior', seasonalHistoryHelp: 'Toma la factura más reciente de ese mes del año. Los meses sin historial usan la media habitual.', seasonalMonthly: 'Importe previsto por mes (opcional, prevalece sobre el historial)', seasonalAdjust: 'Ajuste de precio (%)', seasonalAdjustFrom: 'Ajuste desde el mes', seasonalAdjustHelp: 'Se aplica a las estimaciones desde ese mes cuando su origen es anterior. Sin mes se aplica siempre.' },
+  fr: { seasonalTitle: 'Saisonnalité des estimations', seasonalHelp: 'Facultatif. S\'applique aux mois futurs dans la prévision et la projection de trésorerie ; les factures réelles remplacent toujours les estimations. Sans facture enregistrée, seuls les mois avec un montant attendu sont prévus.', seasonalHistory: 'Utiliser le même mois de l\'année précédente', seasonalHistoryHelp: 'Prend la facture la plus récente de ce mois de l\'année. Les mois sans historique utilisent la moyenne habituelle.', seasonalMonthly: 'Montant attendu par mois (facultatif, prioritaire sur l\'historique)', seasonalAdjust: 'Ajustement du prix (%)', seasonalAdjustFrom: 'Ajustement à partir du mois', seasonalAdjustHelp: 'S\'applique aux estimations à partir de ce mois lorsque leur source est antérieure. Sans mois, il s\'applique toujours.' },
+  de: { seasonalTitle: 'Saisonale Schätzungen', seasonalHelp: 'Optional. Gilt für zukünftige Monate in Prognose und Liquiditätsvorschau; echte Rechnungen ersetzen Schätzungen immer. Ohne erfasste Rechnung werden nur Monate mit erwartetem Betrag prognostiziert.', seasonalHistory: 'Gleichen Monat des Vorjahres verwenden', seasonalHistoryHelp: 'Nimmt die neueste Rechnung dieses Kalendermonats. Monate ohne Verlauf nutzen den üblichen Durchschnitt.', seasonalMonthly: 'Erwarteter Betrag pro Monat (optional, hat Vorrang vor dem Verlauf)', seasonalAdjust: 'Preisanpassung (%)', seasonalAdjustFrom: 'Anpassung ab Monat', seasonalAdjustHelp: 'Gilt für Schätzungen ab diesem Monat, wenn ihre Quelle älter ist. Ohne Monat gilt sie immer.' },
+  pt: { seasonalTitle: 'Sazonalidade das estimativas', seasonalHelp: 'Opcional. Aplica-se aos meses futuros na previsão e na projeção de liquidez; as contas reais substituem sempre as estimativas. Sem contas registadas só são previstos os meses com um valor previsto.', seasonalHistory: 'Usar o mesmo mês do ano anterior', seasonalHistoryHelp: 'Usa a conta mais recente desse mês do ano. Os meses sem histórico usam a média habitual.', seasonalMonthly: 'Valor previsto por mês (opcional, prevalece sobre o histórico)', seasonalAdjust: 'Ajuste de preço (%)', seasonalAdjustFrom: 'Ajuste a partir do mês', seasonalAdjustHelp: 'Aplica-se às estimativas a partir desse mês quando a sua origem é anterior. Sem mês aplica-se sempre.' },
 })) Object.assign(TEXT[language], labels)
 function languageOf(hass) {
   const raw =
@@ -6128,7 +6128,7 @@ class BillyPanel extends HTMLElement {
       return
     }
     if (!this._incomePromise) {
-      this._incomePromise = import('./billy-income.js?v=0.22.0-r2').catch((error) => {
+      this._incomePromise = import('./billy-income.js?v=0.22.0-r3').catch((error) => {
         this._incomePromise = null
         for (const id of ['income-panel', 'recurring-income-panel']) {
           const section = this.shadowRoot?.getElementById(id)
@@ -6148,7 +6148,7 @@ class BillyPanel extends HTMLElement {
     }
     if (!this._reimbursementHistoryPromise) {
       this._reimbursementHistoryPromise = import(
-        './billy-reimbursement-history.js?v=0.22.0-r2'
+        './billy-reimbursement-history.js?v=0.22.0-r3'
       ).catch((error) => {
         this._reimbursementHistoryPromise = null
         const section = this.shadowRoot?.querySelector(

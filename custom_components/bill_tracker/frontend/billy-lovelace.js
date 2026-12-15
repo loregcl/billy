@@ -1,6 +1,6 @@
 // Lovelace widgets are independent of the deprecated full-size Billy card.
 // The legacy card host is registered separately for existing dashboards.
-import './billy-widgets.js?v=0.22.0-r2'
+import './billy-widgets.js?v=0.22.0-r3'
 
 const BILLY_LOVELACE_VERSION = '0.22.0'
 

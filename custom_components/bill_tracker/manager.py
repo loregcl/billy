@@ -2604,6 +2604,13 @@ class BillTrackerManager(IncomeMixin, AccountMixin):
         for category in self.categories:
             cat_id = str(category["id"])
             history, estimate_history = self._forecast_category_history(category)
+            if not [x for x in history if not x.get("is_placeholder")]:
+                # no real bill yet: use the months with an expected amount in the profile
+                for year, month in future_months:
+                    amount = self._profile_only_estimate(category, year, month)
+                    if amount:
+                        bill_buckets[(year, month)][cat_id] += amount
+                continue
             if not history or not estimate_history:
                 continue
             estimate = self._estimate_category_amount(estimate_history)
@@ -2744,7 +2751,16 @@ class BillTrackerManager(IncomeMixin, AccountMixin):
         for category in self.categories:
             history, estimates = self._forecast_category_history(category)
             history = [row for row in history if not row.get("is_placeholder")]
-            if not history or not estimates:
+            if not history:
+                # no real bill yet: use the months with an expected amount in the profile
+                due = first
+                while due < limit:
+                    amount = self._profile_only_estimate(category, due.year, due.month)
+                    if amount:
+                        add_flow(None, due, "expenses", _cents(amount), bill_source(category["id"]))
+                    due = self._add_months_date(due, 1)
+                continue
+            if not estimates:
                 continue
             base = self._estimate_category_amount(estimates)
             last = history[-1]
@@ -3942,6 +3958,15 @@ class BillTrackerManager(IncomeMixin, AccountMixin):
         if not isfinite(float(item["amount"])):
             return None
         return self._estimate_category_amount([item]) if float(item["amount"]) >= 0 else float(item["amount"])
+
+    def _profile_only_estimate(self, category: dict[str, Any], year: int, month: int) -> float:
+        """Estimate for a bill type without real bills: only its manual monthly amounts."""
+        if not category.get("enabled", True) or category.get("exclude_from_estimates"):
+            return 0.0
+        profile = category.get("estimate_profile") or {}
+        if (profile.get("monthly") or [None] * 12)[month - 1] is None:
+            return 0.0
+        return self._category_estimate_for(category, [], 0.0, year, month)
 
     def _category_estimate_for(
         self, category: dict[str, Any], history: list[dict[str, Any]], base: float,
